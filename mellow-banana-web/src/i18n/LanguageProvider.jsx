@@ -2,12 +2,28 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useContent } from '../content/useContent'
 import { LanguageContext } from './useLang'
 
-const STORAGE_KEY = 'mb-lang'
+/*
+  Only an explicit choice is stored. (The old 'mb-lang' key was written on
+  every visit, so it cannot tell a choice from the old default — it is ignored.)
+*/
+const STORAGE_KEY = 'mb-lang-choice'
 
-// Spanish is the site's primary language; the switch is opt-in and remembered.
+// English is the default, at the client's request; the Es/En switch is remembered.
 function initialLang() {
-  if (typeof window === 'undefined') return 'es'
-  return window.localStorage.getItem(STORAGE_KEY) === 'en' ? 'en' : 'es'
+  if (typeof window === 'undefined') return 'en'
+  try {
+    return window.localStorage.getItem(STORAGE_KEY) === 'es' ? 'es' : 'en'
+  } catch {
+    return 'en'
+  }
+}
+
+function remember(lang) {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, lang)
+  } catch {
+    /* Blocked storage: the choice lasts this visit only. */
+  }
 }
 
 export function LanguageProvider({ children }) {
@@ -16,18 +32,25 @@ export function LanguageProvider({ children }) {
   const dictionary = useContent().translations
 
   useEffect(() => {
-    window.localStorage.setItem(STORAGE_KEY, lang)
     document.documentElement.lang = lang
   }, [lang])
 
-  const t = useCallback((key) => dictionary[lang][key] ?? dictionary.es[key] ?? key, [lang, dictionary])
+  const t = useCallback((key) => dictionary[lang][key] ?? dictionary.en[key] ?? key, [lang, dictionary])
 
   /** Resolve a { es, en } field from the data layer. */
-  const f = useCallback((field) => (field == null ? '' : (field[lang] ?? field.es ?? '')), [lang])
+  const f = useCallback(
+    (field) => (field == null ? '' : field[lang] || field.en || field.es || ''),
+    [lang],
+  )
 
-  const toggle = useCallback(() => setLang((l) => (l === 'es' ? 'en' : 'es')), [])
+  const choose = useCallback((next) => {
+    remember(next)
+    setLang(next)
+  }, [])
 
-  const value = useMemo(() => ({ lang, setLang, toggle, t, f }), [lang, toggle, t, f])
+  const toggle = useCallback(() => choose(lang === 'es' ? 'en' : 'es'), [choose, lang])
+
+  const value = useMemo(() => ({ lang, setLang: choose, toggle, t, f }), [lang, choose, toggle, t, f])
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>
 }
