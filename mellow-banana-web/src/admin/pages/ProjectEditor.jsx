@@ -2,6 +2,8 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useEditable } from '../useEditable'
 import { deleteProject, loadIndustries, loadProjects, renameProject, saveProject } from '../db'
 import { CATEGORIES } from '../../data/projects'
+import BlockEditor from '../BlockEditor'
+import { layoutLabel, makeBlock } from '../blocks'
 import {
   BiInput,
   Button,
@@ -15,24 +17,6 @@ import {
 } from '../ui'
 
 const CATEGORY_LABELS = { marca: 'Marca', estrategia: 'Estrategia', empaque: 'Empaque' }
-
-/** The case-study layouts <CaseBlock> knows how to draw. */
-const BLOCK_KINDS = [
-  { value: 'text', label: 'Texto (párrafos)', images: 0 },
-  { value: 'full', label: 'Imagen a todo el ancho', images: 1 },
-  { value: 'duo', label: 'Dos imágenes iguales', images: 2 },
-  { value: 'split', label: 'Dos imágenes 66 / 33', images: 2 },
-  { value: 'trio', label: 'Tres imágenes', images: 3 },
-]
-
-const blankImage = () => ({ src: '', alt: { es: '', en: '' } })
-
-function blankBlock(kind) {
-  if (kind === 'text') return { kind, copy: [{ es: '', en: '' }] }
-  if (kind === 'full') return { kind, ...blankImage() }
-  const n = BLOCK_KINDS.find((k) => k.value === kind).images
-  return { kind, items: Array.from({ length: n }, blankImage) }
-}
 
 const blankProject = () => ({
   slug: '',
@@ -50,76 +34,6 @@ const blankProject = () => ({
   intro: [{ es: '', en: '' }],
   blocks: [],
 })
-
-function ImageFields({ value, onChange }) {
-  return (
-    <div className="space-y-3">
-      <MediaInput
-        label="Imagen"
-        folder="projects"
-        value={value.src}
-        onChange={(src) => onChange({ ...value, src })}
-      />
-      <BiInput
-        label="Texto alternativo"
-        hint="Describe la imagen para lectores de pantalla y buscadores."
-        value={value.alt}
-        onChange={(alt) => onChange({ ...value, alt })}
-      />
-    </div>
-  )
-}
-
-function BlockFields({ block, onChange }) {
-  const changeKind = (kind) => {
-    if (kind === block.kind) return
-    if (window.confirm('Cambiar el tipo de bloque borra su contenido. ¿Continuar?')) onChange(blankBlock(kind))
-  }
-
-  return (
-    <div className="space-y-4">
-      <Select label="Tipo de bloque" value={block.kind} onChange={changeKind} options={BLOCK_KINDS} />
-
-      {block.kind === 'text' ? (
-        <ListEditor
-          items={block.copy}
-          onChange={(copy) => onChange({ ...block, copy })}
-          create={() => ({ es: '', en: '' })}
-          addLabel="Agregar párrafo"
-          itemLabel={(_, i) => `Párrafo ${i + 1}`}
-          render={(para, set) => <BiInput label="Texto" multiline rows={4} value={para} onChange={set} />}
-        />
-      ) : null}
-
-      {block.kind === 'full' ? (
-        <>
-          <ImageFields value={block} onChange={(v) => onChange({ ...block, ...v })} />
-          <Checkbox
-            label="Mostrar completa, sin recortar"
-            checked={block.contain}
-            onChange={(contain) => onChange({ ...block, contain })}
-          />
-        </>
-      ) : null}
-
-      {['duo', 'split', 'trio'].includes(block.kind) ? (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {block.items.map((item, i) => (
-            <div key={i} className="rounded-md border border-neutral-200 p-3">
-              <p className="mb-2 text-xs font-semibold text-neutral-500">Imagen {i + 1}</p>
-              <ImageFields
-                value={item}
-                onChange={(next) =>
-                  onChange({ ...block, items: block.items.map((it, j) => (j === i ? next : it)) })
-                }
-              />
-            </div>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  )
-}
 
 export default function ProjectEditor() {
   const { slug } = useParams()
@@ -254,7 +168,13 @@ export default function ProjectEditor() {
         </Card>
 
         <Card title="Portada">
-          <MediaInput label="Imagen de portada" folder="projects" value={p.cover} onChange={set('cover')} />
+          <MediaInput
+            label="Imagen de portada"
+            folder="projects"
+            hint="Recomendado: 1600 × 1200 px (horizontal 4:3), que es el recuadro de la página Proyectos. En el carrusel del inicio y en “Más proyectos” se muestra un poco más panorámica (16:10) y se recorta un poco arriba y abajo: deja lo importante en el centro."
+            value={p.cover}
+            onChange={set('cover')}
+          />
           <BiInput label="Texto alternativo" value={p.coverAlt} onChange={set('coverAlt')} />
         </Card>
 
@@ -265,10 +185,10 @@ export default function ProjectEditor() {
           <ListEditor
             items={p.blocks}
             onChange={set('blocks')}
-            create={() => blankBlock('full')}
+            create={() => makeBlock('full')}
             addLabel="Agregar bloque"
-            itemLabel={(b, i) => `Bloque ${i + 1} · ${BLOCK_KINDS.find((k) => k.value === b.kind)?.label ?? b.kind}`}
-            render={(block, setBlock) => <BlockFields block={block} onChange={setBlock} />}
+            itemLabel={(b, i) => `Bloque ${i + 1} · ${layoutLabel(b)}`}
+            render={(block, setBlock) => <BlockEditor block={block} onChange={setBlock} />}
           />
         </Card>
       </div>

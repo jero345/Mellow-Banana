@@ -162,6 +162,12 @@ export const dictionary = {
 
     /* reel */
     'reel.close': 'Cerrar reel',
+
+    /* videos inside case studies */
+    'media.play': 'Reproducir video',
+    'media.pause': 'Pausar video',
+    'media.unmute': 'Activar sonido',
+    'media.mute': 'Silenciar',
   },
 
   en: {
@@ -308,5 +314,10 @@ export const dictionary = {
     'nf.home': 'Go home',
 
     'reel.close': 'Close reel',
+
+    'media.play': 'Play video',
+    'media.pause': 'Pause video',
+    'media.unmute': 'Turn sound on',
+    'media.mute': 'Mute',
   },
 }

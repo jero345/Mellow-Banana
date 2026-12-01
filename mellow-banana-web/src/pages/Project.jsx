@@ -63,7 +63,12 @@ export default function Project() {
 
       {/* ── Case study ── */}
       {project.blocks?.length ? (
-        project.blocks.map((block, i) => <CaseBlock key={`${block.kind}-${i}`} block={block} />)
+        // One column, blocks set tight together (8px), as on koto.com's case pages.
+        <div className="shell flex flex-col gap-2 pb-8">
+          {project.blocks.map((block, i) => (
+            <CaseBlock key={`${block.kind}-${i}`} block={block} />
+          ))}
+        </div>
       ) : (
         <section className="shell pb-8">
           <RevealImage
