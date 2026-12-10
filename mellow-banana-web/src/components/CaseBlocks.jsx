@@ -219,12 +219,15 @@ function Media({ item, aspect, fill = false, delay = 0, className = '' }) {
 function TextBlock({ block }) {
   const { f } = useLang()
   const title = f(block.title)
+  const copy = (block.copy ?? []).filter((para) => f(para)?.trim())
+  // A text block left empty in the admin shows nothing, not a stray rule.
+  if (!title?.trim() && !copy.length) return null
 
   return (
     <section className="my-10 grid gap-6 border-t border-hairline pt-6 md:my-16 md:grid-cols-2 md:gap-12 md:pt-8">
       <div>{title ? <Reveal as="h2" className="text-lead">{title}</Reveal> : null}</div>
       <div className="max-w-[58ch] space-y-5">
-        {(block.copy ?? []).map((para, i) => (
+        {copy.map((para, i) => (
           <Reveal key={i} delay={i * 110}>
             <RichText text={f(para)} pClass="text-body text-white/80" />
           </Reveal>
