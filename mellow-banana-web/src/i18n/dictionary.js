@@ -80,6 +80,8 @@ export const dictionary = {
     'project.back': 'Volver a Work',
     'project.next': 'Siguiente proyecto',
     'project.soon': 'Caso de estudio completo próximamente.',
+    'project.readMore': 'Ver más',
+    'project.readLess': 'Ver menos',
 
     /* about */
     'about.01.eyebrow': 'Brands that matter',
@@ -141,8 +143,7 @@ export const dictionary = {
     'contact.p1': 'Somos una consultora de branding centrada en la creatividad.',
     'contact.p2':
       'Combinamos investigación, estrategia y diseño para construir marcas con propósito y dirección.',
-    'contact.jobs.title': 'Nuevos\nempleos',
-    'contact.work.title': 'Trabaja con\nnosotros',
+    'contact.cta.title': 'Cuéntanos\ntu proyecto',
     'form.name': 'Nombre',
     'form.company': 'Empresa',
     'form.mail': 'Correo',
@@ -238,6 +239,8 @@ export const dictionary = {
     'project.back': 'Back to Work',
     'project.next': 'Next project',
     'project.soon': 'Full case study coming soon.',
+    'project.readMore': 'Read more',
+    'project.readLess': 'Read less',
 
     'about.01.eyebrow': 'Brands that matter',
     'about.01.body':
@@ -295,8 +298,7 @@ export const dictionary = {
     'contact.p1': 'We are a branding consultancy centred on creativity.',
     'contact.p2':
       'We combine research, strategy and design to build brands with purpose and direction.',
-    'contact.jobs.title': 'New\nopenings',
-    'contact.work.title': 'Work with\nus',
+    'contact.cta.title': 'Tell us about\nyour project',
     'form.name': 'Name',
     'form.company': 'Company',
     'form.mail': 'Mail',

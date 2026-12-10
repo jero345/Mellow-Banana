@@ -5,6 +5,8 @@ import RevealImage from '../motion/RevealImage'
 import { EASE, DUR } from '../motion/tokens'
 import { useReveal } from '../motion/useReveal'
 import { useLang } from '../i18n/useLang'
+import RichText from './RichText'
+import { isVideo, measureMedia } from '../lib/media'
 
 /**
  * Renders one entry of a project's `blocks` array — the case study is data,
@@ -23,14 +25,43 @@ import { useLang } from '../i18n/useLang'
  *   { kind: 'split', items: [big, small], bias?: 'left' | 'right', aspect? }   66 / 33
  *   { kind: 'trio',  items: [a, b, c], aspect? }
  *
- * `aspect` is a ratio such as '4/5', or 'original' to keep each file's own
- * shape. Blocks saved before these options existed have none, and keep the
- * original shape they always had.
+ * `aspect` is a ratio such as '4/5' (every slot cropped to it), or 'original'
+ * — automatic: each file keeps its own shape, uncropped, and the slots of a
+ * row are sized so they all come out the same height. Blocks saved before
+ * these options existed have none, and are automatic.
+ *
+ * Media items may carry their pixel size (`w`, `h`), stored by the admin;
+ * without it the size is read from the file.
  */
 
-const isVideo = (url) => /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url ?? '')
+const ratio = (aspect) => (aspect && aspect !== 'original' ? String(aspect).replace('/', ' / ') : null)
 
-const ratio = (aspect) => (aspect && aspect !== 'original' ? aspect.replace('/', ' / ') : null)
+/** Shape assumed while a file's size is still unknown. */
+const FALLBACK_RATIO = 4 / 3
+
+/** Width / height of each item: from its stored size, else read from the file. */
+function useRatios(items) {
+  const [read, setRead] = useState({})
+  const key = items.map((it) => it?.src ?? '').join('|')
+
+  useEffect(() => {
+    let live = true
+    for (const item of items) {
+      if (!item?.src || (item.w && item.h)) continue
+      measureMedia(item.src).then((size) => {
+        if (live && size) setRead((r) => ({ ...r, [item.src]: size.w / size.h }))
+      })
+    }
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+
+  return items.map((item) =>
+    item?.w && item?.h ? item.w / item.h : (read[item?.src] ?? FALLBACK_RATIO),
+  )
+}
 
 /** Fired when a clip turns its sound on, so any other clip with sound goes quiet. */
 const SOUND_EVENT = 'mb:clip-sound'
@@ -195,11 +226,66 @@ function TextBlock({ block }) {
       <div className="max-w-[58ch] space-y-5">
         {(block.copy ?? []).map((para, i) => (
           <Reveal key={i} delay={i * 110}>
-            <p className="text-body text-white/80">{f(para)}</p>
+            <RichText text={f(para)} pClass="text-body text-white/80" />
           </Reveal>
         ))}
       </div>
     </section>
+  )
+}
+
+/**
+ * Automatic row: every file uncropped, all the same height. Each slot's width
+ * is proportional to its file's shape (flex-grow = width / height), which is
+ * exactly what makes the heights match. Stacked on small screens.
+ */
+function AutoRow({ items, step = 0.1 }) {
+  const ratios = useRatios(items)
+  return (
+    <div className="flex flex-col gap-2 md:flex-row">
+      {items.map((item, i) =>
+        item?.src ? (
+          <div key={i} className="min-w-0 md:[flex:var(--grow)_1_0%]" style={{ '--grow': ratios[i] }}>
+            <Media item={item} aspect={ratios[i]} delay={i * step} />
+          </div>
+        ) : null,
+      )}
+    </div>
+  )
+}
+
+/**
+ * Tall + two stacked, automatic. The tall slot takes the width that makes its
+ * height equal the two stacked ones together, so nothing is cropped (bar the
+ * 8px gap, trimmed from the tall one).
+ */
+function AutoStack({ items, right }) {
+  const [tall, a, b] = items
+  const [rt, ra, rb] = useRatios([tall, a, b])
+  const stacked = [a, b].filter((it) => it?.src)
+  const stackedRatios = [a?.src ? ra : null, b?.src ? rb : null].filter(Boolean)
+  // Height of the stacked column per unit of its width.
+  const perWidth = stackedRatios.reduce((sum, r) => sum + 1 / r, 0)
+  const grow = perWidth ? rt * perWidth : 1
+
+  return (
+    <div className="flex flex-col gap-2 md:flex-row">
+      {tall?.src ? (
+        <div
+          className={`min-w-0 md:[flex:var(--grow)_1_0%] ${right ? 'md:order-2' : ''}`}
+          style={{ '--grow': grow }}
+        >
+          <Media item={tall} aspect={rt} className="md:aspect-auto! md:h-full" />
+        </div>
+      ) : null}
+      {stacked.length ? (
+        <div className="flex min-w-0 flex-col gap-2 md:[flex:1_1_0%]">
+          {stacked.map((item, i) => (
+            <Media key={i} item={item} aspect={stackedRatios[i]} delay={0.1 + i * 0.08} />
+          ))}
+        </div>
+      ) : null}
+    </div>
   )
 }
 
@@ -217,61 +303,36 @@ export default function CaseBlock({ block }) {
     }
 
     case 'duo':
+    case 'trio': {
+      const aspect = block.aspect ?? 'original'
+      if (aspect === 'original') return <AutoRow items={items} step={block.kind === 'trio' ? 0.08 : 0.1} />
       return (
-        <div className="grid items-start gap-2 md:grid-cols-2">
+        <div className={`grid items-start gap-2 ${block.kind === 'trio' ? 'sm:grid-cols-2 md:grid-cols-3' : 'md:grid-cols-2'}`}>
           {items.map((item, i) => (
-            <Media key={i} item={item} aspect={block.aspect ?? 'original'} delay={i * 0.1} />
-          ))}
-        </div>
-      )
-
-    case 'trio':
-      return (
-        <div className="grid items-start gap-2 sm:grid-cols-2 md:grid-cols-3">
-          {items.map((item, i) => (
-            <Media key={i} item={item} aspect={block.aspect ?? 'original'} delay={i * 0.08} />
-          ))}
-        </div>
-      )
-
-    case 'stack': {
-      // The tall slot sets the row's height; the two others split it.
-      const [tall, a, b] = items
-      const right = block.side === 'right'
-      return (
-        <div className="grid gap-2 md:grid-cols-2 md:grid-rows-2">
-          <Media item={tall} aspect="4/5" className={`md:row-span-2 ${right ? 'md:col-start-2 md:row-start-1' : ''}`} />
-          {[a, b].map((item, i) => (
-            <div
-              key={i}
-              className={`aspect-[16/10] min-h-0 md:aspect-auto ${right ? `md:col-start-1 ${i === 0 ? 'md:row-start-1' : 'md:row-start-2'}` : ''}`}
-            >
-              <Media item={item} fill delay={0.1 + i * 0.08} />
-            </div>
+            <Media key={i} item={item} aspect={aspect} delay={i * 0.1} />
           ))}
         </div>
       )
     }
 
+    case 'stack':
+      return <AutoStack items={items} right={block.side === 'right'} />
+
     case 'split': {
       const [big, small] = items
       const aspect = block.aspect ?? 'original'
       const right = block.bias === 'right'
-      // Original shapes: the two simply sit side by side, as they always did.
-      if (aspect === 'original') {
-        return (
-          <div className="grid items-start gap-2 md:grid-cols-3">
-            <Media item={big} aspect="original" className={`md:col-span-2 ${right ? 'md:order-2' : ''}`} />
-            <Media item={small} aspect="original" delay={0.12} />
-          </div>
-        )
-      }
+      // Automatic: both uncropped and the same height; their shapes set the widths.
+      if (aspect === 'original') return <AutoRow items={right ? [small, big] : [big, small]} step={0.12} />
       // A ratio: the big slot sets the height and the small one fills it.
       return (
         <div className="grid gap-2 md:grid-cols-3">
           <Media item={big} aspect={aspect} className={`md:col-span-2 ${right ? 'md:order-2' : ''}`} />
-          <div className="aspect-[4/5] min-h-0 md:aspect-auto">
-            <Media item={small} fill delay={0.12} />
+          {/* Absolute on desktop, so the small file's own height never stretches the row. */}
+          <div className="relative aspect-[4/5] md:aspect-auto">
+            <div className="absolute inset-0">
+              <Media item={small} fill delay={0.12} />
+            </div>
           </div>
         </div>
       )

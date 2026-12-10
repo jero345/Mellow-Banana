@@ -22,8 +22,6 @@ const CONTACT_FIELDS = [
   { key: 'phoneHref', label: 'Teléfono para llamar', hint: 'Solo números con indicativo, ej. +573242616184' },
   { key: 'whatsapp', label: 'Enlace de WhatsApp', hint: 'ej. https://wa.me/573242616184' },
   { key: 'email', label: 'Correo principal', hint: 'Footer “Trabaja con nosotros” y formulario de contacto.' },
-  { key: 'jobsEmail', label: 'Correo de empleos (Contacto)' },
-  { key: 'infoEmail', label: 'Correo “Trabaja con nosotros” (Contacto)' },
 ]
 
 export default function SettingsPage() {

@@ -153,7 +153,10 @@ export default function ProjectEditor() {
           <BiInput label="Etiqueta de sector (tarjetas)" hint="ej. Deporte" value={p.sector} onChange={set('sector')} />
           <BiInput label="Frase principal" multiline rows={2} value={p.tagline} onChange={set('tagline')} />
           <div>
-            <p className="mb-2 text-xs font-medium tracking-wide text-neutral-600 uppercase">Introducción</p>
+            <p className="mb-1 text-xs font-medium tracking-wide text-neutral-600 uppercase">Introducción</p>
+            <p className="mb-2 text-xs text-neutral-500">
+              En la página se ve el primer párrafo y un botón “Ver más” que despliega el resto.
+            </p>
             <ListEditor
               items={p.intro}
               onChange={set('intro')}
@@ -161,7 +164,7 @@ export default function ProjectEditor() {
               addLabel="Agregar párrafo"
               itemLabel={(_, i) => `Párrafo ${i + 1}`}
               render={(para, setPara) => (
-                <BiInput label="Texto" multiline rows={4} value={para} onChange={setPara} />
+                <BiInput label="Texto" multiline rich rows={8} value={para} onChange={setPara} />
               )}
             />
           </div>

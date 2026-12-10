@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { uploadMedia } from './db'
 
 /*
@@ -36,9 +36,81 @@ export function TextInput({ label, hint, value, onChange, multiline = false, row
   )
 }
 
-/** A { es, en } pair, side by side. */
-export function BiInput({ label, hint, value, onChange, multiline = false, rows = 3 }) {
+/**
+ * A textarea with buttons for the formatting <RichText> understands on the
+ * site: **bold**, *italic*, "# " subtitles and "- " lists.
+ */
+function RichTextarea({ value, onChange, rows, label }) {
+  const ref = useRef(null)
+
+  const apply = (edit) => {
+    const el = ref.current
+    if (!el) return
+    const { selectionStart: a, selectionEnd: b } = el
+    const { text, start, end } = edit(value, a, b)
+    onChange(text)
+    requestAnimationFrame(() => {
+      el.focus()
+      el.setSelectionRange(start, end)
+    })
+  }
+
+  // Wrap the selection (or a placeholder word) in a marker.
+  const wrap = (mark, placeholder) =>
+    apply((t, a, b) => {
+      const inner = t.slice(a, b) || placeholder
+      return { text: t.slice(0, a) + mark + inner + mark + t.slice(b), start: a + mark.length, end: a + mark.length + inner.length }
+    })
+
+  // Put a prefix at the start of every selected line (toggles it off if present).
+  const prefix = (mark) =>
+    apply((t, a, b) => {
+      const from = t.lastIndexOf('\n', a - 1) + 1
+      const toBreak = t.indexOf('\n', b)
+      const to = toBreak === -1 ? t.length : toBreak
+      const lines = t.slice(from, to).split('\n')
+      const on = lines.every((l) => l.startsWith(mark))
+      const out = lines.map((l) => (on ? l.slice(mark.length) : mark + l)).join('\n')
+      return { text: t.slice(0, from) + out + t.slice(to), start: from, end: from + out.length }
+    })
+
+  const tool = 'rounded px-2 py-0.5 text-xs text-neutral-600 hover:bg-neutral-200 hover:text-neutral-900'
+
+  return (
+    <div className="overflow-hidden rounded-md border border-neutral-300 bg-white focus-within:border-neutral-900 focus-within:ring-2 focus-within:ring-neutral-900/10">
+      <div className="flex flex-wrap items-center gap-0.5 border-b border-neutral-200 bg-neutral-50 px-1.5 py-1 pr-10">
+        <button type="button" className={`${tool} font-bold`} onClick={() => wrap('**', 'texto')} title="Negrita">
+          B
+        </button>
+        <button type="button" className={`${tool} italic`} onClick={() => wrap('*', 'texto')} title="Cursiva">
+          I
+        </button>
+        <button type="button" className={tool} onClick={() => prefix('# ')} title="Subtítulo">
+          Subtítulo
+        </button>
+        <button type="button" className={tool} onClick={() => prefix('- ')} title="Lista con viñetas">
+          • Lista
+        </button>
+      </div>
+      <textarea
+        ref={ref}
+        className="block w-full resize-y px-3 py-2 text-sm text-neutral-900 outline-none"
+        value={value}
+        rows={rows}
+        onChange={(e) => onChange(e.target.value)}
+        aria-label={label}
+      />
+    </div>
+  )
+}
+
+const RICH_HINT =
+  'Deja una línea en blanco para separar párrafos. Selecciona texto y usa B para negrita; “Subtítulo” convierte la línea en un subtítulo.'
+
+/** A { es, en } pair, side by side. `rich` adds the formatting buttons. */
+export function BiInput({ label, hint, value, onChange, multiline = false, rich = false, rows = 3 }) {
   const v = value ?? {}
+  const help = rich ? [hint, RICH_HINT].filter(Boolean).join(' ') : hint
   return (
     <fieldset>
       <legend className="mb-1.5 text-xs font-medium tracking-wide text-neutral-600 uppercase">
@@ -49,21 +121,30 @@ export function BiInput({ label, hint, value, onChange, multiline = false, rows 
           const Tag = multiline ? 'textarea' : 'input'
           return (
             <div key={lang} className="relative">
-              <span className="pointer-events-none absolute top-2 right-2 rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-500 uppercase">
+              <span className="pointer-events-none absolute top-2 right-2 z-10 rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-500 uppercase">
                 {lang}
               </span>
-              <Tag
-                className={`${input} pr-10`}
-                value={v[lang] ?? ''}
-                rows={multiline ? rows : undefined}
-                onChange={(e) => onChange({ ...v, [lang]: e.target.value })}
-                aria-label={`${label} (${lang})`}
-              />
+              {rich ? (
+                <RichTextarea
+                  value={v[lang] ?? ''}
+                  rows={rows}
+                  label={`${label} (${lang})`}
+                  onChange={(text) => onChange({ ...v, [lang]: text })}
+                />
+              ) : (
+                <Tag
+                  className={`${input} pr-10`}
+                  value={v[lang] ?? ''}
+                  rows={multiline ? rows : undefined}
+                  onChange={(e) => onChange({ ...v, [lang]: e.target.value })}
+                  aria-label={`${label} (${lang})`}
+                />
+              )}
             </div>
           )
         })}
       </div>
-      {hint ? <p className="mt-1 text-xs text-neutral-500">{hint}</p> : null}
+      {help ? <p className="mt-1 text-xs text-neutral-500">{help}</p> : null}
     </fieldset>
   )
 }
@@ -82,9 +163,9 @@ export function Checkbox({ label, checked, onChange }) {
   )
 }
 
-export function Select({ label, value, onChange, options }) {
+export function Select({ label, hint, value, onChange, options }) {
   return (
-    <Field label={label}>
+    <Field label={label} hint={hint}>
       <select className={input} value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
         {options.map((o) => (
           <option key={o.value} value={o.value}>

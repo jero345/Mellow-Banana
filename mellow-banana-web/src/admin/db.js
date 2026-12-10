@@ -160,7 +160,34 @@ export async function importDefaults() {
 }
 
 /** Uploads a file to the media bucket and returns its public URL. */
-export async function uploadMedia(file, folder = 'uploads') {
+/** Longest side kept for uploaded images: sharp full-width on 2x screens. */
+const MAX_IMAGE_SIDE = 2880
+
+/**
+ * Shrinks a photo before upload: at most MAX_IMAGE_SIDE px and WebP, which is
+ * usually a fraction of a PNG's weight. Anything else (GIF, SVG, video), or a
+ * file that would not get lighter, goes up untouched.
+ */
+async function optimizeImage(file) {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file
+  try {
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    bitmap.close?.()
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.86))
+    if (!blob || blob.type !== 'image/webp' || blob.size >= file.size) return file
+    return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.webp', { type: 'image/webp' })
+  } catch {
+    return file
+  }
+}
+
+export async function uploadMedia(original, folder = 'uploads') {
+  const file = await optimizeImage(original)
   const ext = file.name.split('.').pop()?.toLowerCase() || 'bin'
   const base = file.name
     .replace(/\.[^.]+$/, '')

@@ -1,5 +1,7 @@
+import { useEffect, useRef } from 'react'
 import { BiInput, Checkbox, ListEditor, MediaInput, Select } from './ui'
 import { LAYOUTS, blankMedia, layoutOf, makeBlock, mediaOf, slotSize } from './blocks'
+import { isVideo, measureMedia } from '../lib/media'
 
 /*
   Editing one case-study block. The layouts mirror <CaseBlock> on the site:
@@ -14,8 +16,11 @@ const ASPECTS = {
   '4/5': 'Vertical 4:5',
   '1/1': 'Cuadrada 1:1',
   original: 'Tamaño original (sin recortar)',
+  auto: 'Automático: misma altura, sin recortar (recomendado)',
 }
-const options = (keys) => keys.map((value) => ({ value, label: ASPECTS[value] }))
+// Stored as 'original' either way; for rows of several it means "automatic".
+const options = (keys) =>
+  keys.map((key) => ({ value: key === 'auto' ? 'original' : key, label: ASPECTS[key] }))
 
 /** A miniature of the layout, drawn with the same grid the site uses. */
 function Diagram({ id }) {
@@ -82,10 +87,26 @@ function LayoutPicker({ value, onPick }) {
   )
 }
 
-const isVideo = (url) => /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(url ?? '')
-
 function MediaFields({ label, size, value, onChange }) {
   const v = value ?? blankMedia()
+
+  // Remember each file's pixel size: the site uses it to line rows up
+  // without waiting for the files to load.
+  const latest = useRef({ v, onChange })
+  useEffect(() => {
+    latest.current = { v, onChange }
+  })
+  useEffect(() => {
+    if (!v.src || (v.w && v.h)) return
+    let live = true
+    measureMedia(v.src).then((dims) => {
+      const { v: cur, onChange: change } = latest.current
+      if (live && dims && cur.src === v.src) change({ ...cur, w: dims.w, h: dims.h })
+    })
+    return () => {
+      live = false
+    }
+  }, [v.src, v.w, v.h])
   return (
     <div className="space-y-3 rounded-md border border-neutral-200 p-3">
       {size ? (
@@ -98,9 +119,9 @@ function MediaFields({ label, size, value, onChange }) {
         label={label}
         folder="projects"
         accept="image/*,video/mp4,video/webm,video/quicktime"
-        hint="Imagen (JPG, PNG, WebP) o video MP4 de menos de 50 MB. Los videos se reproducen solos y en loop; arrancan en silencio (los navegadores no permiten sonido automático) y el visitante activa el sonido con un botón."
+        hint="Imagen (JPG, PNG, WebP) o video MP4 de menos de 50 MB. Las imágenes se optimizan solas al subirlas. Los videos se reproducen solos y en loop; arrancan en silencio (los navegadores no permiten sonido automático) y el visitante activa el sonido con un botón."
         value={v.src}
-        onChange={(src) => onChange({ ...v, src })}
+        onChange={(src) => onChange({ ...v, src, w: undefined, h: undefined })}
       />
       {isVideo(v.src) ? (
         <Checkbox
@@ -164,7 +185,7 @@ export default function BlockEditor({ block, onChange }) {
             create={() => ({ es: '', en: '' })}
             addLabel="Agregar párrafo"
             itemLabel={(_, i) => `Párrafo ${i + 1}`}
-            render={(para, set) => <BiInput label="Texto" multiline rows={4} value={para} onChange={set} />}
+            render={(para, set) => <BiInput label="Texto" multiline rich rows={6} value={para} onChange={set} />}
           />
         </>
       ) : null}
@@ -175,13 +196,13 @@ export default function BlockEditor({ block, onChange }) {
             label="Formato"
             value={block.fit ?? 'original'}
             onChange={(fit) => onChange({ ...block, fit })}
-            options={options(['16/9', '21/9', '4/3', 'original'])}
+            options={options(['original', '16/9', '21/9', '4/3'])}
           />
           <MediaFields
             label="Imagen o video"
             size={slotSize(block, 0)}
             value={block}
-            onChange={({ src, alt, poster, sound }) => onChange({ ...block, src, alt, poster, sound })}
+            onChange={(media) => onChange({ ...block, ...media })}
           />
         </>
       ) : null}
@@ -190,9 +211,14 @@ export default function BlockEditor({ block, onChange }) {
         <div className="grid gap-4 md:grid-cols-2">
           <Select
             label={block.kind === 'split' ? 'Formato de la grande' : 'Formato'}
+            hint={
+              (block.aspect ?? 'original') === 'original'
+                ? 'Sube las imágenes en el tamaño que las tengas: quedan alineadas solas.'
+                : 'Todas se recortan a este formato.'
+            }
             value={block.aspect ?? 'original'}
             onChange={(aspect) => onChange({ ...block, aspect })}
-            options={options(block.kind === 'split' ? ['4/3', '16/9', '1/1', 'original'] : ['4/5', '1/1', '4/3', '16/9', 'original'])}
+            options={options(block.kind === 'split' ? ['auto', '4/3', '16/9', '1/1'] : ['auto', '4/5', '1/1', '4/3', '16/9'])}
           />
           {block.kind === 'split' ? (
             <Select

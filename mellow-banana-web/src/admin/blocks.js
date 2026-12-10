@@ -20,7 +20,9 @@ export const blankMedia = () => ({ src: '', alt: { es: '', en: '' } })
 
 /** The media a block holds, in slot order. */
 export const mediaOf = (block) =>
-  block.kind === 'full' ? [{ src: block.src, alt: block.alt, poster: block.poster, sound: block.sound }] : (block.items ?? [])
+  block.kind === 'full'
+    ? [{ src: block.src, alt: block.alt, poster: block.poster, sound: block.sound, w: block.w, h: block.h }]
+    : (block.items ?? [])
 
 /** A new block in the given layout, carrying over whatever media fits. */
 export function makeBlock(id, from = null) {
@@ -31,13 +33,13 @@ export function makeBlock(id, from = null) {
     case 'text':
       return { kind: 'text', title: { es: '', en: '' }, copy: [{ es: '', en: '' }] }
     case 'full':
-      return { kind: 'full', fit: '16/9', ...fill(1)[0] }
+      return { kind: 'full', fit: 'original', ...fill(1)[0] }
     case 'duo':
-      return { kind: 'duo', aspect: '4/5', items: fill(2) }
+      return { kind: 'duo', aspect: 'original', items: fill(2) }
     case 'trio':
-      return { kind: 'trio', aspect: '4/5', items: fill(3) }
+      return { kind: 'trio', aspect: 'original', items: fill(3) }
     case 'split':
-      return { kind: 'split', aspect: '4/3', bias: 'left', items: fill(2) }
+      return { kind: 'split', aspect: 'original', bias: 'left', items: fill(2) }
     case 'stack-left':
     case 'stack-right':
       return { kind: 'stack', side: id === 'stack-right' ? 'right' : 'left', items: fill(3) }
@@ -63,21 +65,24 @@ const SPLIT_SMALL = { '4/3': [2 / 3, 'vertical 2:3'], '16/9': [8 / 9, 'casi cuad
 const round = (n) => Math.round(n / 50) * 50
 const px = ([r, name], long) =>
   `${r >= 1 ? long : round(long * r)} × ${r >= 1 ? round(long / r) : long} px (${name})`
-const free = (min) => `Mínimo ${min} px de ancho; se muestra en su propia proporción, sin recortar.`
+// Automatic slots take any file: nothing to resize, nothing cropped.
+const WHOLE = 'Cualquier tamaño, ideal 1920 px de ancho o más (ej. 1920 × 1080). Se muestra completa, sin recortar'
+const AUTO =
+  'Cualquier tamaño (ej. 1920 × 1080 o 1080 × 1080). Se acomoda sola: queda a la misma altura que las de al lado, sin recortar'
 
 /** The size to ask for in slot `i` of `block`. */
 export function slotSize(block, i) {
   switch (block.kind) {
     case 'full':
-      return SHAPES[block.fit] ? px(SHAPES[block.fit], 2400) : free(2400)
+      return SHAPES[block.fit] ? px(SHAPES[block.fit], 2400) : WHOLE
     case 'duo':
-      return SHAPES[block.aspect] ? px(SHAPES[block.aspect], 1500) : free(1500)
+      return SHAPES[block.aspect] ? px(SHAPES[block.aspect], 1500) : AUTO
     case 'trio':
-      return SHAPES[block.aspect] ? px(SHAPES[block.aspect], 1200) : free(1200)
+      return SHAPES[block.aspect] ? px(SHAPES[block.aspect], 1200) : AUTO
     case 'stack':
-      return i === 0 ? px(SHAPES['4/5'], 1500) : px([8 / 5, 'horizontal 16:10'], 1600)
+      return AUTO
     case 'split':
-      if (!SHAPES[block.aspect]) return free(i === 0 ? 1800 : 1000)
+      if (!SHAPES[block.aspect]) return AUTO
       return i === 0 ? px(SHAPES[block.aspect], 1800) : px(SPLIT_SMALL[block.aspect], 1500)
     default:
       return null

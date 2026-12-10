@@ -10,8 +10,6 @@ export const contact = {
   phoneHref: '+573242616184',
   whatsapp: 'https://wa.me/573242616184',
   email: 'hola@mbanana.co',
-  jobsEmail: 'Empleo@mbanana.co',
-  infoEmail: 'Info@mbanana.co',
 }
 
 export const socials = [

@@ -3,6 +3,8 @@ import Reveal from '../components/Reveal'
 import Pill from '../components/Pill'
 import CaseBlock from '../components/CaseBlocks'
 import ProjectCard from '../components/ProjectCard'
+import ReadMore from '../components/ReadMore'
+import { parseBlocks } from '../lib/richText'
 import NotFound from './NotFound'
 import AnimatedText from '../motion/AnimatedText'
 import RevealImage from '../motion/RevealImage'
@@ -51,13 +53,12 @@ export default function Project() {
             stagger={0.07}
           />
 
-          <div className="space-y-6">
-            {project.intro.map((para, i) => (
-              <Reveal key={i} delay={140 + i * 130}>
-                <p className="text-body text-white/85">{f(para)}</p>
-              </Reveal>
-            ))}
-          </div>
+          <Reveal delay={140}>
+            <ReadMore
+              blocks={(project.intro ?? []).flatMap((para) => parseBlocks(f(para)))}
+              pClass="text-body text-white/85"
+            />
+          </Reveal>
         </div>
       </section>
 
