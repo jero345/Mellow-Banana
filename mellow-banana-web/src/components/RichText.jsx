@@ -4,10 +4,9 @@ import { parseBlocks } from '../lib/richText'
 /**
  * Renders the light formatting the client writes in the admin:
  *
- *   a blank line          → new paragraph
- *   a single line break   → line break
+ *   each line (Enter)     → its own paragraph
  *   # Subtitle            → a subtitle line
- *   - item                → a bulleted list (every line of the paragraph)
+ *   - item                → a bulleted list (consecutive lines)
  *   **bold**  *italic*
  *
  * Built from React elements, never injected HTML.

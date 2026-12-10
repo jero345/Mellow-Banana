@@ -140,7 +140,10 @@ export default function ProjectEditor() {
           </fieldset>
         </Card>
 
-        <Card title="Textos">
+        <Card
+          title="Textos"
+          description="La web abre en inglés. Escribe cada texto en ES y en EN; si dejas EN vacío, en inglés se muestra el español."
+        >
           <BiInput label="Nombre corto (tarjetas)" value={p.shortTitle} onChange={set('shortTitle')} />
           <BiInput
             label="Cliente (título del caso)"

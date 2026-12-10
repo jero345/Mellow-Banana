@@ -1,22 +1,26 @@
 /** Text formatting rules: see <RichText>. */
 
-/** Splits text into its blocks: paragraphs, subtitles and lists. */
+const HEADING = /^#{1,3}\s+/
+const BULLET = /^\s*[-•]\s+/
+
+/**
+ * Splits text into its blocks: paragraphs, subtitles and lists.
+ * Every line is its own paragraph — pressing Enter once is enough to start a
+ * new one, as people expect; blank lines are just extra space and ignored.
+ * Consecutive "- " lines group into one list.
+ */
 export function parseBlocks(text) {
   const out = []
-  for (const chunk of (text ?? '').replace(/\r\n?/g, '\n').split(/\n[ \t]*\n+/)) {
-    const raw = chunk.replace(/^\n+|\n+$/g, '')
-    if (!raw.trim()) continue
-    const rows = raw.split('\n')
-    // A subtitle may be followed directly by its paragraph, without a blank line.
-    if (/^#{1,3}\s/.test(rows[0])) {
-      out.push({ type: 'heading', text: rows[0].replace(/^#{1,3}\s+/, '') })
-      const rest = rows.slice(1).join('\n')
-      if (rest.trim()) out.push(...parseBlocks(rest))
-    } else if (rows.every((r) => /^\s*[-•]\s+/.test(r))) {
-      out.push({ type: 'list', items: rows.map((r) => r.replace(/^\s*[-•]\s+/, '')) })
-    } else {
-      out.push({ type: 'p', text: raw })
-    }
+  for (const raw of (text ?? '').replace(/\r\n?/g, '\n').split('\n')) {
+    const line = raw.replace(/[\s ]+$/, '')
+    if (!line.trim()) continue
+    if (HEADING.test(line)) out.push({ type: 'heading', text: line.replace(HEADING, '') })
+    else if (BULLET.test(line)) {
+      const last = out[out.length - 1]
+      const item = line.replace(BULLET, '')
+      if (last?.type === 'list') last.items.push(item)
+      else out.push({ type: 'list', items: [item] })
+    } else out.push({ type: 'p', text: line.trim() })
   }
   return out
 }

@@ -238,6 +238,18 @@ function TextBlock({ block }) {
 }
 
 /**
+ * One wide slot. Its frame always has a shape from the first render — the
+ * file's own ratio when the format is "original" — so a video never starts as
+ * a zero-height box (which kept it from ever revealing or playing).
+ */
+function FullBlock({ block }) {
+  const [own] = useRatios([block])
+  // Anything but a ratio ('original', legacy 'contain'…) means "its own shape".
+  const fit = /^\d+\/\d+$/.test(block.fit ?? '') ? block.fit : own
+  return <Media item={block} aspect={fit} />
+}
+
+/**
  * Automatic row: every file uncropped, all the same height. Each slot's width
  * is proportional to its file's shape (flex-grow = width / height), which is
  * exactly what makes the heights match. Stacked on small screens.
@@ -299,11 +311,8 @@ export default function CaseBlock({ block }) {
     case 'text':
       return <TextBlock block={block} />
 
-    case 'full': {
-      // Legacy blocks: `contain` meant "show it whole", i.e. its own shape.
-      const fit = block.fit ?? 'original'
-      return <Media item={block} aspect={fit} />
-    }
+    case 'full':
+      return <FullBlock block={block} />
 
     case 'duo':
     case 'trio': {

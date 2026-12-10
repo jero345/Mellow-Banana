@@ -105,12 +105,19 @@ function RichTextarea({ value, onChange, rows, label }) {
 }
 
 const RICH_HINT =
-  'Deja una línea en blanco para separar párrafos. Selecciona texto y usa B para negrita; “Subtítulo” convierte la línea en un subtítulo.'
+  'Cada Enter empieza un párrafo nuevo, con su espacio. Selecciona texto y usa B para negrita; “Subtítulo” convierte la línea en un subtítulo y “• Lista” en viñetas.'
 
 /** A { es, en } pair, side by side. `rich` adds the formatting buttons. */
 export function BiInput({ label, hint, value, onChange, multiline = false, rich = false, rows = 3 }) {
   const v = value ?? {}
   const help = rich ? [hint, RICH_HINT].filter(Boolean).join(' ') : hint
+
+  // The site opens in English: catch Spanish edits that leave the English behind.
+  const initial = useRef(v)
+  const es = (v.es ?? '').trim()
+  const en = (v.en ?? '').trim()
+  const staleEnglish = es !== (initial.current.es ?? '').trim() && en && en === (initial.current.en ?? '').trim()
+  const noEnglish = multiline && es && !en
   return (
     <fieldset>
       <legend className="mb-1.5 text-xs font-medium tracking-wide text-neutral-600 uppercase">
@@ -121,7 +128,7 @@ export function BiInput({ label, hint, value, onChange, multiline = false, rich 
           const Tag = multiline ? 'textarea' : 'input'
           return (
             <div key={lang} className="relative">
-              <span className="pointer-events-none absolute top-2 right-2 z-10 rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-500 uppercase">
+              <span className="pointer-events-none absolute top-2 right-2 rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-500 uppercase">
                 {lang}
               </span>
               {rich ? (
@@ -145,6 +152,15 @@ export function BiInput({ label, hint, value, onChange, multiline = false, rich 
         })}
       </div>
       {help ? <p className="mt-1 text-xs text-neutral-500">{help}</p> : null}
+      {staleEnglish ? (
+        <p className="mt-1.5 rounded bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
+          <strong>Cambiaste el español pero no el inglés.</strong> La web abre en inglés, así que los visitantes
+          seguirán viendo el texto en inglés anterior. Actualiza la columna EN (o bórrala para que se muestre el
+          español).
+        </p>
+      ) : noEnglish ? (
+        <p className="mt-1 text-xs text-neutral-500">Sin texto en inglés: la versión en inglés mostrará el español.</p>
+      ) : null}
     </fieldset>
   )
 }
